@@ -1,0 +1,137 @@
+/* Custom styles for Chariot Fleet Manager */
+
+/* Smooth transitions for expandable sections */
+.expand-transition {
+  transition: all 0.3s ease-in-out;
+}
+
+/* Custom scrollbar styling */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #c1c1c1;
+  border-radius: 3px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #a1a1a1;
+}
+
+/* Progress bar custom styling */
+.progress-bar-high {
+  background: linear-gradient(90deg, #22c55e 0%, #16a34a 100%);
+}
+
+.progress-bar-medium {
+  background: linear-gradient(90deg, #eab308 0%, #ca8a04 100%);
+}
+
+.progress-bar-low {
+  background: linear-gradient(90deg, #ef4444 0%, #dc2626 100%);
+}
+
+/* Card hover effect */
+.chariot-card {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.chariot-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+/* Status badge animations */
+@keyframes pulse-green {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.8;
+  }
+}
+
+.status-active {
+  animation: pulse-green 2s infinite;
+}
+
+/* Alert styling */
+.alert-stale {
+  border-left: 4px solid #ef4444;
+  background-color: #fef2f2;
+}
+
+/* Upload zone styling */
+.upload-zone {
+  transition: all 0.3s ease;
+}
+
+.upload-zone:hover {
+  border-color: #3b82f6;
+  background-color: #eff6ff;
+}
+
+.upload-zone.dragover {
+  border-color: #3b82f6;
+  background-color: #dbeafe;
+}
+
+/* Depot header styling */
+.depot-header {
+  background: linear-gradient(135deg, #f3f4f6 0%, #e5e7eb 100%);
+}
+
+/* Table row styling */
+.table-row-clickable {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.table-row-clickable:hover {
+  background-color: #eff6ff;
+}
+
+/* Battery indicator */
+.battery-high {
+  color: #22c55e;
+}
+
+.battery-medium {
+  color: #eab308;
+}
+
+.battery-low {
+  color: #ef4444;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  
+  .depot-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Animation for expanding/collapsing */
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.slide-down {
+  animation: slideDown 0.3s ease-out;
+}
