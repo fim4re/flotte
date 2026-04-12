@@ -1,5 +1,6 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useRef } from 'react';
 import * as XLSX from 'xlsx';
+import html2canvas from 'html2canvas';
 import { 
   Upload, 
   FileSpreadsheet, 
@@ -10,7 +11,11 @@ import {
   Activity,
   ChevronDown,
   ChevronUp,
-  Search
+  Search,
+  Camera,
+  CheckSquare,
+  Square,
+  Download
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -22,6 +27,7 @@ import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Checkbox } from '@/components/ui/checkbox';
 import type { SuiviExecutionRow, ExportFlotteRow, ChariotData, ChariotDetail, DepotGroup } from '@/types';
 import './App.css';
 
@@ -33,6 +39,10 @@ function App() {
   const [searchTerm, setSearchTerm] = useState('');
   const [expandedDepots, setExpandedDepots] = useState<Set<string>>(new Set());
   const [activeTab, setActiveTab] = useState('all');
+  const [selectedForExport, setSelectedForExport] = useState<Set<string>>(new Set());
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [currentExportDepot, setCurrentExportDepot] = useState<string>('');
+  const exportRef = useRef<HTMLDivElement>(null);
 
   const parseSuiviExecution = useCallback((file: File) => {
     const reader = new FileReader();
@@ -193,6 +203,46 @@ function App() {
     setExpandedDepots(new Set());
   }, []);
 
+  // Export functions
+  const openExportDialog = useCallback((depot: string) => {
+    setCurrentExportDepot(depot);
+    setSelectedForExport(new Set());
+    setExportDialogOpen(true);
+  }, []);
+
+  const toggleChariotSelection = useCallback((chariotId: string) => {
+    setSelectedForExport(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(chariotId)) {
+        newSet.delete(chariotId);
+      } else {
+        newSet.add(chariotId);
+      }
+      return newSet;
+    });
+  }, []);
+
+  const selectAllInDepot = useCallback((chariots: ChariotData[]) => {
+    setSelectedForExport(new Set(chariots.map(c => c.chariotId)));
+  }, []);
+
+  const deselectAll = useCallback(() => {
+    setSelectedForExport(new Set());
+  }, []);
+
+  const exportAsImage = useCallback(async () => {
+    if (exportRef.current) {
+      const canvas = await html2canvas(exportRef.current, {
+        backgroundColor: '#ffffff',
+        scale: 2
+      });
+      const link = document.createElement('a');
+      link.download = `chariots_${currentExportDepot.replace(/\s+/g, '_')}_${new Date().toISOString().split('T')[0]}.png`;
+      link.href = canvas.toDataURL();
+      link.click();
+    }
+  }, [currentExportDepot]);
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'Conforme':
@@ -205,6 +255,48 @@ function App() {
         return <Badge variant="outline">{status}</Badge>;
     }
   };
+
+  const getBatteryColor = (battery: string) => {
+    const val = parseInt(battery);
+    if (isNaN(val)) return 'text-gray-500';
+    if (val >= 80) return 'text-green-600';
+    if (val >= 50) return 'text-yellow-600';
+    return 'text-red-600';
+  };
+
+  const formatTimeAgo = (minutes: number) => {
+    if (minutes < 60) return `il y a ${minutes} minutes`;
+    if (minutes < 1440) return `il y a ${Math.floor(minutes / 60)} heures`;
+    return `il y a ${Math.floor(minutes / 1440)} jours`;
+  };
+
+  // Get export data for current depot
+  const currentDepotData = useMemo(() => {
+    const depot = depotGroups.find(d => d.depot === currentExportDepot);
+    if (!depot) return [];
+    return depot.chariots
+      .filter(c => selectedForExport.has(c.chariotId))
+      .map(c => {
+        const detail = flotteData.find(f => f['Numéro de parc'] === c.chariotId);
+        const lastUpdateStr = detail?.['Date/Heure'] || '';
+        let minutesSinceUpdate = 0;
+        
+        if (lastUpdateStr) {
+          const [datePart, timePart] = lastUpdateStr.split(' ');
+          const [day, month, year] = datePart.split('/').map(Number);
+          const [hours, minutes] = timePart ? timePart.split(':').map(Number) : [0, 0];
+          const lastUpdateDate = new Date(year, month - 1, day, hours, minutes);
+          minutesSinceUpdate = Math.floor((new Date().getTime() - lastUpdateDate.getTime()) / 60000);
+        }
+        
+        return {
+          ...c,
+          battery: detail?.['Batterie'] || 'N/A',
+          lastUpdate: lastUpdateStr,
+          minutesSinceUpdate
+        };
+      });
+  }, [depotGroups, currentExportDepot, selectedForExport, flotteData]);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -384,6 +476,17 @@ function App() {
                           <Badge className="bg-blue-500">{group.enCoursCount}</Badge>
                         )}
                       </div>
+                      <Button 
+                        variant="outline" 
+                        size="sm" 
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openExportDialog(group.depot);
+                        }}
+                      >
+                        <Camera className="w-4 h-4 mr-1" />
+                        Exporter
+                      </Button>
                     </div>
                   </div>
 
@@ -527,6 +630,156 @@ function App() {
               </Card>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Export Dialog */}
+      <Dialog open={exportDialogOpen} onOpenChange={setExportDialogOpen}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-hidden">
+          <DialogHeader>
+            <DialogTitle className="flex items-center justify-between">
+              <span>Exporter les chariots - {currentExportDepot}</span>
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            {/* Selection controls */}
+            <div className="flex gap-2">
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={() => {
+                  const depot = depotGroups.find(d => d.depot === currentExportDepot);
+                  if (depot) selectAllInDepot(depot.chariots);
+                }}
+              >
+                <CheckSquare className="w-4 h-4 mr-1" />
+                Tout sélectionner
+              </Button>
+              <Button variant="outline" size="sm" onClick={deselectAll}>
+                <Square className="w-4 h-4 mr-1" />
+                Tout désélectionner
+              </Button>
+              <span className="text-sm text-gray-500 ml-auto self-center">
+                {selectedForExport.size} sélectionné(s)
+              </span>
+            </div>
+
+            {/* Selection list */}
+            <ScrollArea className="h-48 border rounded-lg p-2">
+              <div className="space-y-2">
+                {depotGroups
+                  .find(d => d.depot === currentExportDepot)
+                  ?.chariots.map((chariot, idx) => (
+                    <div 
+                      key={idx}
+                      className="flex items-center gap-3 p-2 hover:bg-gray-50 rounded cursor-pointer"
+                      onClick={() => toggleChariotSelection(chariot.chariotId)}
+                    >
+                      <Checkbox 
+                        checked={selectedForExport.has(chariot.chariotId)}
+                        onCheckedChange={() => toggleChariotSelection(chariot.chariotId)}
+                      />
+                      <span className="font-medium">{chariot.chariotId}</span>
+                      <span className="text-sm text-gray-500">{chariot.circuit}</span>
+                      <Badge className={chariot.tauxExecution >= 80 ? 'bg-green-500' : chariot.tauxExecution >= 50 ? 'bg-yellow-500' : 'bg-red-500'}>
+                        {chariot.tauxExecution.toFixed(0)}%
+                      </Badge>
+                    </div>
+                  ))}
+              </div>
+            </ScrollArea>
+
+            {/* Preview */}
+            {selectedForExport.size > 0 && (
+              <>
+                <Separator />
+                <div className="text-sm font-medium text-gray-700">Aperçu:</div>
+                <ScrollArea className="h-64 border rounded-lg">
+                  <div ref={exportRef} className="export-table p-4">
+                    {/* Header */}
+                    <div className="bg-red-500 text-white p-3 rounded-t-lg">
+                      <div className="flex items-center gap-2">
+                        <AlertTriangle className="w-5 h-5" />
+                        <span className="font-bold">أجهزة الـ GPS ديال ديور Maarif extension</span>
+                      </div>
+                    </div>
+                    
+                    {/* Legend */}
+                    <div className="flex gap-4 p-2 bg-gray-100 text-xs">
+                      <div className="flex items-center gap-1">
+                        <div className="w-3 h-3 rounded-full bg-green-500"></div>
+                        <span>95-100%</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <div className="w-3 h-3 rounded-full bg-blue-500"></div>
+                        <span>90-95%</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <div className="w-3 h-3 rounded-full bg-yellow-500"></div>
+                        <span>80-90%</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <div className="w-3 h-3 rounded-full bg-red-500"></div>
+                        <span>&lt;80%</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <div className="w-3 h-3 rounded-full bg-gray-500"></div>
+                        <span>0%</span>
+                      </div>
+                    </div>
+
+                    {/* Table */}
+                    <table className="w-full border-collapse">
+                      <thead>
+                        <tr className="bg-blue-500 text-white">
+                          <th className="p-2 text-left text-sm border">ID</th>
+                          <th className="p-2 text-left text-sm border">Chariot</th>
+                          <th className="p-2 text-left text-sm border">Dépôt</th>
+                          <th className="p-2 text-left text-sm border">Conformité</th>
+                          <th className="p-2 text-left text-sm border">Batterie</th>
+                          <th className="p-2 text-left text-sm border">Mise à jour</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {currentDepotData.map((chariot, idx) => (
+                          <tr 
+                            key={idx} 
+                            className={chariot.tauxExecution < 80 ? 'bg-red-100' : 'bg-white'}
+                          >
+                            <td className="p-2 text-sm border">{idx + 1}</td>
+                            <td className="p-2 text-sm border font-medium">{chariot.chariotId}</td>
+                            <td className="p-2 text-sm border">{currentExportDepot}</td>
+                            <td className="p-2 text-sm border">
+                              <span className={chariot.tauxExecution === 0 ? 'text-red-600 font-bold' : ''}>
+                                {chariot.tauxExecution.toFixed(0)}%
+                              </span>
+                            </td>
+                            <td className={`p-2 text-sm border font-bold ${getBatteryColor(chariot.battery)}`}>
+                              {chariot.battery}
+                            </td>
+                            <td className="p-2 text-sm border">
+                              {formatTimeAgo(chariot.minutesSinceUpdate)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+
+                    {/* Footer */}
+                    <div className="p-2 bg-gray-100 text-xs text-center text-gray-500">
+                      Généré: {new Date().toLocaleString('fr-FR')}
+                    </div>
+                  </div>
+                </ScrollArea>
+
+                <Button onClick={exportAsImage} className="w-full">
+                  <Download className="w-4 h-4 mr-2" />
+                  Télécharger l'image
+                </Button>
+              </>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     </div>

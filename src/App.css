@@ -109,6 +109,40 @@
   color: #ef4444;
 }
 
+/* Export table styling */
+.export-table {
+  background: white;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  min-width: 600px;
+}
+
+.export-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.export-table th {
+  background: #3b82f6;
+  color: white;
+  font-weight: 600;
+  padding: 10px;
+  text-align: left;
+  border: 1px solid #2563eb;
+}
+
+.export-table td {
+  padding: 8px 10px;
+  border: 1px solid #e5e7eb;
+}
+
+.export-table tr:nth-child(even) {
+  background-color: #f9fafb;
+}
+
+.export-table tr:hover {
+  background-color: #f3f4f6;
+}
+
 /* Responsive adjustments */
 @media (max-width: 768px) {
   .stats-grid {
@@ -134,4 +168,17 @@
 
 .slide-down {
   animation: slideDown 0.3s ease-out;
+}
+
+/* Checkbox styling */
+.checkbox-select {
+  cursor: pointer;
+}
+
+/* Export preview container */
+.export-preview {
+  background: white;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
 }
